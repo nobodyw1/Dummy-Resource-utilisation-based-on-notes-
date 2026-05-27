@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>11kV Execution Resource Utilisation Dashboard</title>
+  <style>
+    :root {
+      --bg: #f6f7f4;
+      --surface: #ffffff;
+      --surface-2: #f0f4f3;
+      --ink: #17202a;
+      --muted: #66727d;
+      --line: #d9e0df;
+      --green: #16866f;
+      --green-soft: #dff3ed;
+      --amber: #b98213;
+      --amber-soft: #fff0cc;
+      --red: #b84242;
+      --red-soft: #f8dddd;
+      --blue: #2d6f9f;
+      --blue-soft: #e3eef7;
+      --violet: #6f5c99;
+      --violet-soft: #ede8f5;
+      --charcoal: #27313b;
+      --shadow: 0 20px 45px rgba(23, 32, 42, 0.08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--bg); color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; min-width: 320px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 252px minmax(0, 1fr);
+    }
+
+    .rail {
+      background: #22312d;
+      color: #f4f7f5;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+    }
+
+    .brand {
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(255,255,255,0.22);
+      display: grid;
+      place-items: center;
+      background: #2f4740;
+    }
+
+    .brand-mark svg { width: 24px; height: 24px; }
+    .brand h1 { font-size: 14px; margin: 0; line-height: 1.25; letter-spacing: 0; }
+    .brand p { font-size: 11px; color: #bdd1ca; margin: 3px 0 0; }
+
+    .nav { display: grid; gap: 6px; }
+    .nav button {
+      appearance: none;
+      border: 1px solid transparent;
+      color: #dce8e4;
+      background: transparent;
+      padding: 10px 10px;
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      gap: 10px;
+      align-items: center;
+      text-align: left;
+      border-radius: 6px;
+      min-height: 42px;
+    }
+    .nav button:hover { background: rgba(255,255,255,0.07); }
+    .nav button.active { background: #f7faf8; color: #20352f; }
+    .nav svg { width: 18px; height: 18px; }
+
+    .rail-card {
+      margin-top: auto;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      padding: 12px;
+      border-radius: var(--radius);
+    }
+    .rail-card .label { color: #bdd1ca; font-size: 11px; }
+    .rail-card strong { display: block; font-size: 25px; margin: 5px 0 2px; }
+    .rail-card span { color: #f0c66a; font-size: 12px; }
+
+    .main {
+      min-width: 0;
+      padding: 20px;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) auto;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .title-block h2 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.18;
+      letter-spacing: 0;
+    }
+    .title-block p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      max-width: 920px;
+      line-height: 1.4;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 170px 150px 180px;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .control label {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .control select, .control input[type="range"] {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      background: #fbfcfb;
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 0 10px;
+    }
+    .toggle {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      background: #fbfcfb;
+      border-radius: 6px;
+      padding: 4px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .toggle button {
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      min-height: 28px;
+    }
+    .toggle button.active { color: #fff; background: var(--charcoal); }
+
+    .grid { display: grid; gap: 16px; }
+    .kpi-grid {
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+    }
+    .content-grid {
+      grid-template-columns: minmax(420px, 1.25fr) minmax(320px, .75fr);
+      align-items: start;
+    }
+    .three-grid {
+      grid-template-columns: repeat(3, minmax(240px, 1fr));
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+    .card.pad { padding: 16px; }
+    .card-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .card-head h3 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+    .card-head span {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .kpi {
+      padding: 14px;
+      min-height: 132px;
+      display: grid;
+      align-content: space-between;
+      gap: 8px;
+    }
+    .kpi .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .kpi .name { color: var(--muted); font-size: 12px; }
+    .kpi .value { font-size: 30px; line-height: 1; font-weight: 700; }
+    .kpi .delta { font-size: 12px; color: var(--muted); }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+    .status-dot.amber { background: var(--amber); }
+    .status-dot.red { background: var(--red); }
+    .spark {
+      height: 28px;
+      width: 100%;
+    }
+
+    .section { display: none; }
+    .section.active { display: grid; gap: 16px; }
+
+    .chart-wrap { padding: 14px 16px 16px; }
+    .bars { display: grid; gap: 10px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 145px minmax(120px, 1fr) 52px;
+      gap: 10px;
+      align-items: center;
+      min-height: 28px;
+      font-size: 12px;
+    }
+    .bar-track {
+      height: 12px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #dce6e3;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--green);
+    }
+    .bar-fill.amber { background: var(--amber); }
+    .bar-fill.red { background: var(--red); }
+    .bar-fill.blue { background: var(--blue); }
+    .bar-fill.violet { background: var(--violet); }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: 120px repeat(6, 1fr);
+      gap: 4px;
+      font-size: 11px;
+      padding: 16px;
+    }
+    .matrix div {
+      min-height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      text-align: center;
+    }
+    .matrix .head { color: var(--muted); font-weight: 700; background: #fff; border: 1px solid var(--line); }
+    .matrix .rowhead { justify-content: start; place-items: center start; font-weight: 700; background: #fff; border: 1px solid var(--line); }
+    .heat-1 { background: #dff3ed !important; }
+    .heat-2 { background: #ecf4cf !important; }
+    .heat-3 { background: #fff0cc !important; }
+    .heat-4 { background: #f7d7be !important; }
+    .heat-5 { background: #f5c6c6 !important; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      background: #fbfcfb;
+    }
+    td.num, th.num { text-align: right; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 22px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      white-space: nowrap;
+      border: 1px solid var(--line);
+      color: var(--charcoal);
+      background: #fff;
+    }
+    .pill.green { color: #0d6d59; background: var(--green-soft); border-color: #bfe3d8; }
+    .pill.amber { color: #76510b; background: var(--amber-soft); border-color: #f1d793; }
+    .pill.red { color: #8d2e2e; background: var(--red-soft); border-color: #efb9b9; }
+    .pill.blue { color: #285f88; background: var(--blue-soft); border-color: #bfd5e8; }
+    .pill.violet { color: #59477c; background: var(--violet-soft); border-color: #d9cfe8; }
+
+    .stack-list { display: grid; gap: 10px; padding: 16px; }
+    .stack-item {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+      background: #fff;
+    }
+    .stack-item .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .stack-item strong { font-size: 13px; }
+
+    .donut-row {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 16px;
+      align-items: center;
+      padding: 16px;
+    }
+    .donut {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(var(--green) 0 38%, var(--amber) 38% 66%, var(--red) 66% 81%, var(--blue) 81% 100%);
+      position: relative;
+    }
+    .donut::after {
+      content: "";
+      position: absolute;
+      width: 94px;
+      height: 94px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .donut b {
+      position: relative;
+      z-index: 1;
+      font-size: 25px;
+    }
+    .legend { display: grid; gap: 8px; font-size: 12px; }
+    .legend span { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+
+    .score-card {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      min-height: 280px;
+    }
+    .score-main {
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    .gauge {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: conic-gradient(var(--red) 0 22%, var(--amber) 22% 62%, var(--green) 62% 100%);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .gauge::after {
+      content: "";
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #fff;
+      position: absolute;
+    }
+    .gauge b { position: relative; z-index: 1; font-size: 25px; }
+    .score-main p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+    .formula {
+      background: #26352f;
+      color: #edf5f1;
+      border-radius: 6px;
+      padding: 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      overflow: auto;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding: 16px;
+    }
+    .flow-step {
+      min-height: 94px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px;
+      background: #fff;
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      position: relative;
+    }
+    .flow-step::after {
+      content: "";
+      position: absolute;
+      top: 44px;
+      right: -8px;
+      width: 8px;
+      height: 1px;
+      background: var(--line);
+    }
+    .flow-step:last-child::after { display: none; }
+    .flow-step strong { font-size: 12px; }
+    .flow-step span { color: var(--muted); font-size: 11px; line-height: 1.3; }
+
+    .schema {
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .schema-card {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .schema-card strong {
+      display: block;
+      padding: 9px 10px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+    }
+    .schema-card code {
+      display: block;
+      padding: 10px;
+      white-space: pre-wrap;
+      font-family: Consolas, "Courier New", monospace;
+      color: #33413c;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .logic-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .logic-card {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .logic-card h4 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .logic-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.42;
+    }
+
+    .weight-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .weight-row {
+      display: grid;
+      grid-template-columns: 150px minmax(100px, 1fr) 44px;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .logic-note {
+      background: #fbfcfb;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .insight-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .insight {
+      border-left: 4px solid var(--blue);
+      padding: 12px;
+      background: var(--surface);
+      border-radius: 6px;
+      border-top: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      min-height: 112px;
+    }
+    .insight.red { border-left-color: var(--red); }
+    .insight.amber { border-left-color: var(--amber); }
+    .insight.green { border-left-color: var(--green); }
+    .insight strong { display: block; font-size: 13px; margin-bottom: 7px; }
+    .insight p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 1fr; }
+      .rail { position: static; height: auto; }
+      .nav { grid-template-columns: repeat(5, minmax(130px, 1fr)); }
+      .rail-card { margin-top: 0; }
+      .topbar { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+      .content-grid, .three-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(3, minmax(150px, 1fr)); }
+    }
+
+    @media (max-width: 760px) {
+      .main { padding: 12px; }
+      .rail { padding: 14px; }
+      .nav { grid-template-columns: 1fr; }
+      .controls, .kpi-grid, .insight-strip { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 1fr; }
+      .matrix { grid-template-columns: 90px repeat(6, minmax(38px, 1fr)); overflow-x: auto; }
+      .donut-row, .score-main, .schema, .flow { grid-template-columns: 1fr; }
+      .logic-grid { grid-template-columns: 1fr; }
+      .weight-row { grid-template-columns: 1fr 44px; }
+      .weight-row .bar-track { grid-column: 1 / -1; }
+      .flow-step::after { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="rail">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M4 17.5 9.5 12 13 15.5 20 8.5" stroke="#f5f7f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 5h16M4 20h16" stroke="#90d4c5" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>11kV Resource Utilisation</h1>
+          <p>Execution ecosystem control dashboard</p>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Dashboard sections">
+        <button class="active" data-tab="overview" title="Executive overview">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 13h6V4H4v9Zm10 7h6V4h-6v16ZM4 20h6v-4H4v4Z" stroke="currentColor" stroke-width="1.8"/></svg>
+          Overview
+        </button>
+        <button data-tab="workload" title="Execution pressure and manpower">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 18V8m5 10V4m5 14v-7m5 7V6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Workload Engine
+        </button>
+        <button data-tab="vendor" title="Vendor governance">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 8h14M7 8v11h10V8M9 8V5h6v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Vendor Governance
+        </button>
+        <button data-tab="constraints" title="Materials and approvals">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 3 3 8l9 5 9-5-9-5Zm-7 9 7 4 7-4M5 16l7 4 7-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Constraints
+        </button>
+        <button data-tab="model" title="Data and scoring model">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14v14H5V5Zm4 0v14M15 5v14M5 10h14M5 15h14" stroke="currentColor" stroke-width="1.8"/></svg>
+          Data Model
+        </button>
+      </nav>
+      <div class="rail-card">
+        <div class="label">Enterprise EPI</div>
+        <strong id="railEpi">74</strong>
+        <span id="railSignal">High pressure, manageable</span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="title-block">
+          <h2>11kV Execution Resource Utilisation Dashboard</h2>
+          <p>Execution Pressure Index, weighted workload, vendor governance, material constraints, approval bottlenecks, and manpower redistribution logic for the 11kV execution ecosystem.</p>
+        </div>
+        <div class="controls">
+          <div class="control">
+            <label for="deptFilter">Department</label>
+            <select id="deptFilter">
+              <option value="all">All 11kV zones</option>
+              <option value="North">North</option>
+              <option value="South">South</option>
+              <option value="East">East</option>
+              <option value="West">West</option>
+              <option value="Central">Central</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="horizon">Planning horizon</label>
+            <select id="horizon">
+              <option value="30">30 days</option>
+              <option value="60" selected>60 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </div>
+          <div class="control">
+            <label>Scenario</label>
+            <div class="toggle">
+              <button class="active" data-scenario="base">Base</button>
+              <button data-scenario="stress">Stress</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section id="overview" class="section active">
+        <div class="grid kpi-grid" id="kpiGrid"></div>
+        <div class="insight-strip" id="insights"></div>
+        <div class="grid content-grid">
+          <article class="card">
+            <div class="card-head">
+              <h3>Execution Pressure by Zone</h3>
+              <span>Weighted by complexity, approvals, vendor depth, and materials</span>
+            </div>
+            <div class="chart-wrap"><div class="bars" id="epiBars"></div></div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Scheme Portfolio Mix</h3>
+              <span id="portfolioCount">128 live schemes</span>
+            </div>
+            <div class="donut-row">
+              <div class="donut"><b id="donutValue">68%</b></div>
+              <div class="legend">
+                <span><i class="swatch" style="background: var(--green)"></i> Normal execution readiness</span>
+                <span><i class="swatch" style="background: var(--amber)"></i> Approval or material watchlist</span>
+                <span><i class="swatch" style="background: var(--red)"></i> Critical constraint cluster</span>
+                <span><i class="swatch" style="background: var(--blue)"></i> Commissioning / closure lane</span>
+              </div>
+            </div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-head">
+            <h3>Predictive Prioritisation Queue</h3>
+            <span>Recommended sequencing for next governance review</span>
+          </div>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Scheme</th>
+                  <th>Zone</th>
+                  <th class="num">EPI</th>
+                  <th class="num">Complexity</th>
+                  <th>Primary Constraint</th>
+                  <th>Recommended Action</th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody id="priorityRows"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section id="workload" class="section">
+        <div class="grid three-grid">
+          <article class="card score-card">
+            <div class="card-head" style="padding:0 0 12px;border:0">
+              <h3>Execution Pressure Index</h3>
+              <span>Composite score</span>
+            </div>
+            <div class="score-main">
+              <div class="gauge"><b id="epiGauge">74</b></div>
+              <div>
+                <strong id="epiNarrative">High pressure, manageable with focused redistribution.</strong>
+                <p>Pressure is calculated from weighted workload, complexity, material risk, approval delay, vendor risk, and safety/quality watch indicators.</p>
+              </div>
+            </div>
+            <div class="formula">EPI = (0.30 x Weighted Workload) + (0.20 x Complexity) + (0.18 x Material Constraint) + (0.14 x Approval Bottleneck) + (0.10 x Vendor Risk) + (0.08 x Safety/Quality Watch)</div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Weighted Workload Logic</h3>
+              <span>Normalized demand</span>
+            </div>
+            <div class="chart-wrap"><div class="bars" id="workloadBars"></div></div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Dynamic Manpower Redistribution</h3>
+              <span>Next 2 weeks</span>
+            </div>
+            <div class="stack-list" id="redistribution"></div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-head">
+            <h3>Scheme Complexity Scoring</h3>
+            <span>Field complexity, shutdown dependency, civic interface, and stakeholder load</span>
+          </div>
+          <div class="matrix" id="complexityMatrix"></div>
+        </article>
+      </section>
+
+      <section id="vendor" class="section">
+        <div class="grid content-grid">
+          <article class="card">
+            <div class="card-head">
+              <h3>Vendor Governance Engine</h3>
+              <span>Performance, capacity, quality, safety, financial stress</span>
+            </div>
+            <div style="overflow:auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Vendor</th>
+                    <th>Role</th>
+                    <th class="num">Score</th>
+                    <th>Governance Signal</th>
+                    <th>Commercial Consequence</th>
+                  </tr>
+                </thead>
+                <tbody id="vendorRows"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Vendor Risk Distribution</h3>
+              <span>Contractor ecosystem</span>
+            </div>
+            <div class="donut-row">
+              <div class="donut" style="background: conic-gradient(var(--green) 0 44%, var(--amber) 44% 73%, var(--red) 73% 100%)"><b id="vendorAvg">71</b></div>
+              <div class="legend">
+                <span><i class="swatch" style="background: var(--green)"></i> Preferred / expandable</span>
+                <span><i class="swatch" style="background: var(--amber)"></i> Conditional allocation</span>
+                <span><i class="swatch" style="background: var(--red)"></i> Governance intervention</span>
+              </div>
+            </div>
+          </article>
+        </div>
+        <div class="grid three-grid">
+          <article class="card pad">
+            <h3 style="margin:0 0 10px;font-size:15px">Governance Rules</h3>
+            <div class="formula">IF quality_score &lt; 65 OR safety_score &lt; 70:
+  freeze new allocation
+IF schedule_adherence &lt; 75 for 2 cycles:
+  trigger recovery plan
+IF manpower_deployment &lt; committed_capacity:
+  reweight future award eligibility</div>
+          </article>
+          <article class="card pad">
+            <h3 style="margin:0 0 10px;font-size:15px">Contractor Capacity Gate</h3>
+            <div class="formula">capacity_headroom = committed_crews - active_crews
+allocation_allowed = capacity_headroom &gt;= required_crews
+AND defect_recurrence &lt; threshold</div>
+          </article>
+          <article class="card pad">
+            <h3 style="margin:0 0 10px;font-size:15px">Quality Linkage</h3>
+            <div class="formula">vendor_quality_index =
+0.35 x NCR closure speed
++ 0.25 x repeat defect rate
++ 0.20 x inspection pass rate
++ 0.20 x documentation hygiene</div>
+          </article>
+        </div>
+      </section>
+
+      <section id="constraints" class="section">
+        <div class="grid content-grid">
+          <article class="card">
+            <div class="card-head">
+              <h3>Material Constraint Intelligence</h3>
+              <span>SAP, stores, long-lead alerts</span>
+            </div>
+            <div style="overflow:auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Material Category</th>
+                    <th class="num">Readiness</th>
+                    <th class="num">Lead Risk</th>
+                    <th>Constraint Signal</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="materialRows"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Approval Bottleneck Analytics</h3>
+              <span>Road cutting, shutdown, DERC, civic agencies</span>
+            </div>
+            <div class="chart-wrap"><div class="bars" id="approvalBars"></div></div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-head">
+            <h3>SCADA / GIS / SAP Integration Logic</h3>
+            <span>Control tower data flow</span>
+          </div>
+          <div class="flow">
+            <div class="flow-step"><strong>GIS Asset Context</strong><span>Route, feeder, load pocket, civic interface, shutdown geometry</span></div>
+            <div class="flow-step"><strong>SAP Material Truth</strong><span>Indent, PO, GRN, stores position, long-lead exposure</span></div>
+            <div class="flow-step"><strong>SCADA Constraints</strong><span>Network criticality, outage window, live load sensitivity</span></div>
+            <div class="flow-step"><strong>Execution Signal</strong><span>Progress, crew deployment, vendor output, field blockers</span></div>
+            <div class="flow-step"><strong>EPI Decision Layer</strong><span>Prioritisation, escalation, redistribution, governance trigger</span></div>
+          </div>
+        </article>
+      </section>
+
+      <section id="model" class="section">
+        <div class="grid logic-grid">
+          <article class="card logic-card">
+            <h4>Execution Pressure Index (EPI)</h4>
+            <p>Composite operational stress score for a zone or scheme. The intent is to show where execution is likely to break first if no intervention is taken.</p>
+            <div class="weight-list">
+              <div class="weight-row"><span>Weighted workload</span><div class="bar-track"><div class="bar-fill red" style="width:30%"></div></div><strong>30%</strong></div>
+              <div class="weight-row"><span>Scheme complexity</span><div class="bar-track"><div class="bar-fill amber" style="width:20%"></div></div><strong>20%</strong></div>
+              <div class="weight-row"><span>Material constraint</span><div class="bar-track"><div class="bar-fill violet" style="width:18%"></div></div><strong>18%</strong></div>
+              <div class="weight-row"><span>Approval bottleneck</span><div class="bar-track"><div class="bar-fill blue" style="width:14%"></div></div><strong>14%</strong></div>
+              <div class="weight-row"><span>Vendor risk</span><div class="bar-track"><div class="bar-fill amber" style="width:10%"></div></div><strong>10%</strong></div>
+              <div class="weight-row"><span>Safety / quality watch</span><div class="bar-track"><div class="bar-fill green" style="width:8%"></div></div><strong>8%</strong></div>
+            </div>
+            <div class="formula">EPI = (0.30 x workload_score)
++ (0.20 x complexity_score)
++ (0.18 x material_constraint_score)
++ (0.14 x approval_bottleneck_score)
++ (0.10 x vendor_risk_score)
++ (0.08 x safety_quality_watch_score)</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Score Bands and Interpretation</h4>
+            <p>Every score is normalized to a 0-100 scale. Higher values mean higher pressure, except positive capability scores like vendor score and material readiness, where higher is better.</p>
+            <table>
+              <thead><tr><th>Band</th><th>Meaning</th><th>Governance Action</th></tr></thead>
+              <tbody>
+                <tr><td><span class="pill green">0-59</span></td><td>Normal / controlled</td><td>Track in routine review</td></tr>
+                <tr><td><span class="pill amber">60-79</span></td><td>Watchlist pressure</td><td>Weekly exception review</td></tr>
+                <tr><td><span class="pill red">80-100</span></td><td>Critical pressure</td><td>Escalate, resequence, or redistribute</td></tr>
+              </tbody>
+            </table>
+            <div class="logic-note">For readiness/capability metrics, the dashboard inverts the score when feeding risk formulas. Example: vendor_risk_score = 100 - vendor_governance_score.</div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Metric-by-Metric Scoring Logic</h3>
+            <span>Inputs, formulas, and operational meaning</span>
+          </div>
+          <div style="overflow:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Core Logic</th>
+                  <th>Primary Inputs</th>
+                  <th>Interpretation</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Weighted workload score</strong></td>
+                  <td>Normalizes live workload against available execution capacity.</td>
+                  <td>Active schemes, crew-hours, supervisor-hours, shutdown windows, pending milestones</td>
+                  <td>High score means the zone has more work than its current field/supervisory capacity can absorb.</td>
+                </tr>
+                <tr>
+                  <td><strong>Scheme complexity score</strong></td>
+                  <td>Weighted score across civic difficulty, shutdown dependency, network criticality, stakeholder load, and technical complexity.</td>
+                  <td>GIS route complexity, SCADA criticality, site access, number of agencies, cable length, equipment class</td>
+                  <td>High score means the scheme needs stronger planning, sequencing, and senior review before field push.</td>
+                </tr>
+                <tr>
+                  <td><strong>Material constraint score</strong></td>
+                  <td>Risk score based on gap between material readiness date and execution need date.</td>
+                  <td>SAP indent, PO, GRN, stores stock, long-lead category, reserved quantity</td>
+                  <td>High score means crews may be idle or execution may stop unless procurement/stores is escalated.</td>
+                </tr>
+                <tr>
+                  <td><strong>Approval bottleneck score</strong></td>
+                  <td>Ageing-weighted score by approval dependency and critical path impact.</td>
+                  <td>Road cutting, shutdown, DERC/statutory, traffic police, local authority, internal QA/safety gates</td>
+                  <td>High score means the scheme should not be treated as field-delay; the issue is upstream clearance.</td>
+                </tr>
+                <tr>
+                  <td><strong>Vendor governance score</strong></td>
+                  <td>Capability score across schedule adherence, quality, safety, capacity headroom, documentation, and financial stress.</td>
+                  <td>Vendor scorecard, NCR history, safety observations, committed crews, actual deployment, billing/closure discipline</td>
+                  <td>Low score means future allocation should be gated, commercially linked, or supported by a recovery plan.</td>
+                </tr>
+                <tr>
+                  <td><strong>Safety / quality watch score</strong></td>
+                  <td>Combines open NCRs, repeat defects, near misses, overdue observations, and missing closure evidence.</td>
+                  <td>QA inspections, safety audits, NCR closure, site observation app, method statements, handover files</td>
+                  <td>High score means execution pace should be controlled until field evidence and closure discipline improve.</td>
+                </tr>
+                <tr>
+                  <td><strong>Crew utilisation</strong></td>
+                  <td>Actual crew-hours deployed divided by available crew-hours, adjusted for non-productive waiting time.</td>
+                  <td>Attendance, daily progress, shutdown slots, idle time, material availability, permit readiness</td>
+                  <td>Very high utilisation can indicate overload; low utilisation with high EPI indicates upstream blockage.</td>
+                </tr>
+                <tr>
+                  <td><strong>Priority score</strong></td>
+                  <td>Ranks schemes for intervention using EPI, criticality, customer impact, approvals, materials, vendor risk, and quality/safety watch.</td>
+                  <td>EPI snapshot, SCADA criticality, customer impact, approval ageing, material readiness, vendor scorecard</td>
+                  <td>Higher score means the scheme should be discussed earlier in PMO or leadership review.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <div class="grid logic-grid">
+          <article class="card logic-card">
+            <h4>Weighted Workload Formula</h4>
+            <div class="formula">weighted_workload =
+(active_schemes x scheme_weight)
++ (critical_milestones x milestone_weight)
++ (shutdown_dependency x outage_weight)
++ (supervision_span_gap x span_weight)
++ (rework_or_revisit_count x rework_weight)</div>
+            <div class="logic-note">A simple count of schemes is not enough. A short but shutdown-heavy job can consume more execution bandwidth than a longer low-risk job, so the workload model weights the type of work, dependency load, and supervision intensity.</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Scheme Complexity Formula</h4>
+            <div class="formula">complexity_score =
+0.22 x technical_complexity
++ 0.18 x shutdown_dependency
++ 0.18 x civic_interface
++ 0.16 x material_specificity
++ 0.14 x stakeholder_density
++ 0.12 x closure_complexity</div>
+            <div class="logic-note">This identifies schemes that should receive better planning attention before resources are committed, especially where road cutting, traffic, SCADA sensitivity, or multi-agency coordination can stop execution.</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Vendor Governance Formula</h4>
+            <div class="formula">vendor_governance_score =
+0.24 x schedule_adherence
++ 0.20 x quality_score
++ 0.18 x safety_score
++ 0.16 x capacity_headroom
++ 0.12 x documentation_hygiene
++ 0.10 x financial_stability</div>
+            <div class="logic-note">The dashboard separates vendor scoring from vendor risk. Vendor score is positive; vendor risk is the inverse used inside EPI and allocation decisions.</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Material Constraint Formula</h4>
+            <div class="formula">material_constraint_score =
+0.30 x lead_time_risk
++ 0.24 x stock_gap
++ 0.18 x PO_or_GRN_delay
++ 0.16 x category_criticality
++ 0.12 x substitution_difficulty</div>
+            <div class="logic-note">Material readiness is treated as a mobilisation gate. If readiness is low, manpower is not simply added; the scheme is escalated to procurement/stores before field resources are consumed.</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Approval Bottleneck Formula</h4>
+            <div class="formula">approval_bottleneck_score =
+0.32 x ageing_days_normalized
++ 0.24 x critical_path_dependency
++ 0.18 x external_agency_complexity
++ 0.14 x resubmission_count
++ 0.12 x shutdown_window_sensitivity</div>
+            <div class="logic-note">Approval risk distinguishes field underperformance from upstream decision or agency delay. This is important because execution teams should not be penalized for schemes that are not actually ready to execute.</div>
+          </article>
+
+          <article class="card logic-card">
+            <h4>Dynamic Manpower Redistribution Logic</h4>
+            <div class="formula">IF zone_epi &gt; 78
+AND adjacent_zone_utilisation &lt; 66
+AND material_readiness &gt; 65:
+  move supervisor + shared crew
+ELSE IF material_readiness &lt; 60:
+  hold mobilisation and escalate material
+ELSE IF approval_bottleneck &gt; 75:
+  shift crew to ready schemes
+ELSE:
+  maintain cadence with PMO watch</div>
+            <div class="logic-note">The model avoids moving crews into blocked work. Redistribution only makes sense when the receiving scheme is materially and administratively executable.</div>
+          </article>
+        </div>
+
+        <div class="grid content-grid">
+          <article class="card score-card">
+            <div class="card-head" style="padding:0 0 12px;border:0">
+              <h3>Predictive Planning Model</h3>
+              <span>Prioritisation logic</span>
+            </div>
+            <div class="formula">priority_score =
+0.26 x EPI
++ 0.18 x network_criticality
++ 0.16 x customer_impact
++ 0.14 x material_readiness_gap
++ 0.12 x approval_ageing
++ 0.08 x vendor_risk
++ 0.06 x safety_quality_watch</div>
+            <div class="formula">redistribution_recommendation =
+IF EPI &gt; 78 AND adjacent_zone_utilisation &lt; 66:
+  move supervisory bandwidth + deploy shared crew
+ELSE IF material_readiness &lt; 60:
+  pause crew allocation and escalate stores/procurement
+ELSE:
+  maintain cadence with PMO watch</div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Safety and Quality Monitoring Workflow</h3>
+              <span>Preventive control loop</span>
+            </div>
+            <div class="stack-list">
+              <div class="stack-item"><div class="line"><strong>Plan Gate</strong><span class="pill blue">pre-start</span></div><div class="line"><span>Method statement, permit, QA checklist, shutdown logic</span></div></div>
+              <div class="stack-item"><div class="line"><strong>Live Gate</strong><span class="pill amber">execution</span></div><div class="line"><span>Site observations, field evidence, contractor compliance</span></div></div>
+              <div class="stack-item"><div class="line"><strong>Closure Gate</strong><span class="pill green">handover</span></div><div class="line"><span>NCR closure, as-built documentation, SAP capitalization linkage</span></div></div>
+            </div>
+          </article>
+        </div>
+        <article class="card">
+          <div class="card-head">
+            <h3>PostgreSQL Schema Design</h3>
+            <span>Core analytical tables</span>
+          </div>
+          <div class="schema">
+            <div class="schema-card"><strong>schemes</strong><code>scheme_id PK
+zone_id FK
+voltage_class
+scheme_type
+criticality
+planned_start
+target_completion
+status</code></div>
+            <div class="schema-card"><strong>workload_daily</strong><code>scheme_id FK
+date
+crew_hours
+supervisor_hours
+weighted_workload
+field_progress_pct
+blocker_code</code></div>
+            <div class="schema-card"><strong>vendor_scorecard</strong><code>vendor_id PK
+schedule_score
+quality_score
+safety_score
+capacity_headroom
+financial_stress
+governance_signal</code></div>
+            <div class="schema-card"><strong>material_readiness</strong><code>scheme_id FK
+material_category
+indent_status
+po_status
+store_status
+lead_time_days
+constraint_score</code></div>
+            <div class="schema-card"><strong>approval_tracker</strong><code>scheme_id FK
+approval_type
+agency
+submitted_on
+ageing_days
+dependency_weight
+escalation_level</code></div>
+            <div class="schema-card"><strong>epi_snapshot</strong><code>scheme_id FK
+snapshot_date
+epi_score
+complexity_score
+material_risk
+approval_risk
+vendor_risk
+recommended_action</code></div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const zoneData = [
+      { zone: "North", epi: 82, workload: 88, complexity: 76, material: 72, approvals: 69, vendor: 68, quality: 64, schemes: 29, crews: 42, util: 91 },
+      { zone: "South", epi: 77, workload: 81, complexity: 71, material: 66, approvals: 74, vendor: 62, quality: 69, schemes: 24, crews: 37, util: 86 },
+      { zone: "East", epi: 69, workload: 70, complexity: 62, material: 58, approvals: 61, vendor: 54, quality: 57, schemes: 21, crews: 31, util: 78 },
+      { zone: "West", epi: 72, workload: 76, complexity: 67, material: 63, approvals: 59, vendor: 71, quality: 61, schemes: 27, crews: 39, util: 82 },
+      { zone: "Central", epi: 65, workload: 64, complexity: 59, material: 55, approvals: 58, vendor: 52, quality: 54, schemes: 27, crews: 35, util: 74 }
+    ];
+
+    const schemes = [
+      { name: "Feeder augmentation - Narela ring", zone: "North", epi: 88, complexity: 82, constraint: "Road cutting + material", action: "Escalate civic approval and reserve XLPE cable", risk: "red" },
+      { name: "RMU replacement cluster - Saket", zone: "South", epi: 81, complexity: 74, constraint: "Shutdown window", action: "Bundle permits and assign night crew", risk: "amber" },
+      { name: "Transformer bay interlink - Dwarka", zone: "West", epi: 79, complexity: 78, constraint: "Vendor capacity", action: "Trigger contractor recovery plan", risk: "amber" },
+      { name: "Cable diversion - Karol Bagh", zone: "Central", epi: 72, complexity: 67, constraint: "Traffic interface", action: "Move supervisor support from East", risk: "amber" },
+      { name: "Network strengthening - Mayur Vihar", zone: "East", epi: 69, complexity: 63, constraint: "Material readiness", action: "Hold mobilisation until stores release", risk: "green" }
+    ];
+
+    const vendors = [
+      { name: "Alpha Infra", role: "Turnkey execution", score: 78, signal: "Expandable with watch", consequence: "Eligible for controlled additional allocation", risk: "green" },
+      { name: "Metro Utility Works", role: "Cable laying", score: 64, signal: "Recovery plan", consequence: "No new package until schedule recovery", risk: "amber" },
+      { name: "PowerGrid Services", role: "Jointing and testing", score: 83, signal: "Preferred", consequence: "Fast-track repeat work allocation", risk: "green" },
+      { name: "NCR Field Contractors", role: "Civil interface", score: 57, signal: "Intervention", consequence: "Commercial holdback linked to closure", risk: "red" },
+      { name: "Urban Electrotech", role: "Panel installation", score: 69, signal: "Conditional", consequence: "Allocation gated by manpower proof", risk: "amber" }
+    ];
+
+    const materials = [
+      { cat: "11kV XLPE cable", readiness: 58, lead: 79, signal: "Long-lead shortage emerging", action: "Reserve stock for high-EPI schemes", risk: "red" },
+      { cat: "RMU / switchgear", readiness: 64, lead: 68, signal: "Vendor delivery watch", action: "Advance inspection slots", risk: "amber" },
+      { cat: "Cable joints and kits", readiness: 72, lead: 54, signal: "Manageable", action: "Maintain 30-day buffer", risk: "green" },
+      { cat: "Civil consumables", readiness: 61, lead: 62, signal: "Local availability uneven", action: "Tie to road-cutting approvals", risk: "amber" },
+      { cat: "Protection relays", readiness: 69, lead: 71, signal: "Testing dependency", action: "Align SCADA and protection teams", risk: "amber" }
+    ];
+
+    const approvalData = [
+      ["Road cutting", 82, "red"],
+      ["Shutdown clearance", 73, "amber"],
+      ["DERC / statutory", 61, "amber"],
+      ["Traffic police", 69, "amber"],
+      ["Local authority", 76, "red"],
+      ["Internal QA/Safety", 48, "green"]
+    ];
+
+    let state = { tab: "overview", dept: "all", horizon: 60, scenario: "base" };
+
+    function filteredZones() {
+      let rows = state.dept === "all" ? zoneData : zoneData.filter(d => d.zone === state.dept);
+      const factor = state.scenario === "stress" ? 1.09 : 1;
+      const horizonFactor = state.horizon === 90 ? 0.95 : state.horizon === 30 ? 1.04 : 1;
+      return rows.map(d => ({
+        ...d,
+        epi: Math.min(100, Math.round(d.epi * factor * horizonFactor)),
+        workload: Math.min(100, Math.round(d.workload * factor * horizonFactor)),
+        util: Math.min(100, Math.round(d.util * factor))
+      }));
+    }
+
+    function avg(key) {
+      const rows = filteredZones();
+      return Math.round(rows.reduce((sum, d) => sum + d[key], 0) / rows.length);
+    }
+
+    function sum(key) {
+      return filteredZones().reduce((total, d) => total + d[key], 0);
+    }
+
+    function riskClass(value) {
+      if (value >= 80) return "red";
+      if (value >= 68) return "amber";
+      return "green";
+    }
+
+    function barClass(value) {
+      if (value >= 80) return "red";
+      if (value >= 68) return "amber";
+      return "green";
+    }
+
+    function spark(values, color) {
+      const points = values.map((v, i) => `${i * 22},${28 - (v / 100 * 24 + 2)}`).join(" ");
+      return `<svg class="spark" viewBox="0 0 132 30" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      </svg>`;
+    }
+
+    function renderKpis() {
+      const kpis = [
+        ["Execution Pressure", avg("epi"), "Composite EPI", [61, 65, 70, 74, avg("epi")], "#b84242"],
+        ["Weighted Workload", avg("workload"), "Crew demand intensity", [58, 63, 68, 73, avg("workload")], "#b98213"],
+        ["Live Schemes", sum("schemes"), "Active portfolio", [42, 64, 79, 105, sum("schemes") / 1.3], "#2d6f9f"],
+        ["Crew Utilisation", avg("util"), "Field + supervisor load", [60, 66, 72, 79, avg("util")], "#16866f"],
+        ["Material Constraint", avg("material"), "SAP/stores readiness risk", [51, 58, 62, 66, avg("material")], "#6f5c99"]
+      ];
+      document.getElementById("kpiGrid").innerHTML = kpis.map(([name, value, delta, values, color]) => `
+        <article class="card kpi">
+          <div class="top"><span class="name">${name}</span><i class="status-dot ${riskClass(value)}"></i></div>
+          <div><div class="value">${value}${name.includes("Utilisation") || name.includes("Constraint") || name.includes("Pressure") || name.includes("Workload") ? "" : ""}</div><div class="delta">${delta}</div></div>
+          ${spark(values, color)}
+        </article>`).join("");
+      document.getElementById("railEpi").textContent = avg("epi");
+      document.getElementById("railSignal").textContent = avg("epi") >= 80 ? "Critical intervention required" : avg("epi") >= 68 ? "High pressure, manageable" : "Stable with watchpoints";
+      document.getElementById("epiGauge").textContent = avg("epi");
+      document.getElementById("epiNarrative").textContent = avg("epi") >= 80 ? "Critical pressure: intervention and sequencing reset required." : avg("epi") >= 68 ? "High pressure, manageable with focused redistribution." : "Stable pressure, continue planned governance cadence.";
+      document.getElementById("portfolioCount").textContent = `${sum("schemes")} live schemes`;
+      document.getElementById("donutValue").textContent = `${Math.max(52, 100 - avg("material") / 2).toFixed(0)}%`;
+    }
+
+    function renderInsights() {
+      const rows = filteredZones().sort((a, b) => b.epi - a.epi);
+      const top = rows[0];
+      document.getElementById("insights").innerHTML = [
+        ["Pressure hotspot", `${top.zone} zone is carrying the highest EPI at ${top.epi}; sequence approvals before adding fresh crew load.`, "red"],
+        ["Redistribution logic", `Move supervisory bandwidth toward zones above 80 EPI and protect zones below 70 from avoidable resource pull.`, "amber"],
+        ["Material intelligence", `Cable and RMU readiness should drive mobilisation gates rather than post-award firefighting.`, "blue"],
+        ["Governance cadence", `Weekly exception review should focus on constraints older than 14 days and vendors below 65 score.`, "green"]
+      ].map(([h, p, c]) => `<div class="insight ${c}"><strong>${h}</strong><p>${p}</p></div>`).join("");
+    }
+
+    function renderBars(target, rows, key, labelKey = "zone") {
+      document.getElementById(target).innerHTML = rows.map(d => {
+        const value = d[key];
+        return `<div class="bar-row">
+          <span>${d[labelKey]}</span>
+          <div class="bar-track"><div class="bar-fill ${barClass(value)}" style="width:${value}%"></div></div>
+          <strong>${value}</strong>
+        </div>`;
+      }).join("");
+    }
+
+    function renderPriorityRows() {
+      const filtered = state.dept === "all" ? schemes : schemes.filter(s => s.zone === state.dept);
+      document.getElementById("priorityRows").innerHTML = filtered.map(s => `
+        <tr>
+          <td><strong>${s.name}</strong></td>
+          <td>${s.zone}</td>
+          <td class="num">${s.epi}</td>
+          <td class="num">${s.complexity}</td>
+          <td>${s.constraint}</td>
+          <td>${s.action}</td>
+          <td><span class="pill ${s.risk}">${s.risk === "red" ? "Critical" : s.risk === "amber" ? "Watch" : "Normal"}</span></td>
+        </tr>`).join("");
+    }
+
+    function renderWorkload() {
+      const zones = filteredZones().sort((a, b) => b.workload - a.workload);
+      renderBars("workloadBars", zones, "workload");
+      const high = zones.filter(z => z.util >= 84);
+      const low = zoneData.filter(z => z.util < 80);
+      document.getElementById("redistribution").innerHTML = high.map((z, i) => {
+        const donor = low[i % Math.max(low.length, 1)] || { zone: "shared pool" };
+        return `<div class="stack-item">
+          <div class="line"><strong>${z.zone} relief action</strong><span class="pill ${riskClass(z.util)}">${z.util}% util.</span></div>
+          <div class="line"><span>Move 1 supervisor + 2 crew equivalents from ${donor.zone}; protect critical shutdown work.</span></div>
+        </div>`;
+      }).join("") || `<div class="stack-item"><div class="line"><strong>No immediate redistribution</strong><span class="pill green">stable</span></div><div class="line"><span>Maintain current resource posture and watch material release timing.</span></div></div>`;
+
+      const dimensions = ["Civil", "Shutdown", "Material", "Vendor", "Safety", "Closure"];
+      const rows = filteredZones();
+      let html = `<div class="head"></div>${dimensions.map(d => `<div class="head">${d}</div>`).join("")}`;
+      rows.forEach((z, idx) => {
+        html += `<div class="rowhead">${z.zone}</div>`;
+        dimensions.forEach((_, j) => {
+          const score = Math.max(1, Math.min(5, Math.round((z.complexity + z.material + z.vendor + j * 4 + idx * 3) / 22)));
+          html += `<div class="heat-${score}">${score}</div>`;
+        });
+      });
+      document.getElementById("complexityMatrix").innerHTML = html;
+    }
+
+    function renderVendor() {
+      const rows = vendors.map(v => ({ ...v, score: Math.min(100, Math.round(v.score * (state.scenario === "stress" ? 0.94 : 1))) }));
+      document.getElementById("vendorRows").innerHTML = rows.map(v => `
+        <tr>
+          <td><strong>${v.name}</strong></td>
+          <td>${v.role}</td>
+          <td class="num">${v.score}</td>
+          <td><span class="pill ${riskClass(100 - v.score + 45)}">${v.signal}</span></td>
+          <td>${v.consequence}</td>
+        </tr>`).join("");
+      document.getElementById("vendorAvg").textContent = Math.round(rows.reduce((s, v) => s + v.score, 0) / rows.length);
+    }
+
+    function renderConstraints() {
+      document.getElementById("materialRows").innerHTML = materials.map(m => `
+        <tr>
+          <td><strong>${m.cat}</strong></td>
+          <td class="num">${m.readiness}%</td>
+          <td class="num">${m.lead}</td>
+          <td><span class="pill ${m.risk}">${m.signal}</span></td>
+          <td>${m.action}</td>
+        </tr>`).join("");
+      renderBars("approvalBars", approvalData.map(([zone, approvals, risk]) => ({ zone, approvals, risk })), "approvals");
+    }
+
+    function renderAll() {
+      renderKpis();
+      renderInsights();
+      renderBars("epiBars", filteredZones().sort((a, b) => b.epi - a.epi), "epi");
+      renderPriorityRows();
+      renderWorkload();
+      renderVendor();
+      renderConstraints();
+    }
+
+    document.querySelectorAll(".nav button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".section").forEach(section => section.classList.toggle("active", section.id === state.tab));
+      });
+    });
+
+    document.getElementById("deptFilter").addEventListener("change", event => {
+      state.dept = event.target.value;
+      renderAll();
+    });
+
+    document.getElementById("horizon").addEventListener("change", event => {
+      state.horizon = Number(event.target.value);
+      renderAll();
+    });
+
+    document.querySelectorAll("[data-scenario]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.scenario = btn.dataset.scenario;
+        document.querySelectorAll("[data-scenario]").forEach(b => b.classList.toggle("active", b === btn));
+        renderAll();
+      });
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
